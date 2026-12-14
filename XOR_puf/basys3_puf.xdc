@@ -14,7 +14,7 @@
 # Clock signal (100 MHz)
 set_property PACKAGE_PIN W5 [get_ports clk]
 set_property IOSTANDARD LVCMOS33 [get_ports clk]
-create_clock -add -name sys_clk_pin -period 10.00 -waveform {0 5} [get_ports clk]
+create_clock -period 10.000 -name sys_clk_pin -waveform {0.000 5.000} -add [get_ports clk]
 
 # Reset (center pushbutton, U18)
 set_property PACKAGE_PIN U18 [get_ports rst]
@@ -27,14 +27,12 @@ set_property PACKAGE_PIN A18 [get_ports tx]
 set_property IOSTANDARD LVCMOS33 [get_ports tx]
 
 # ---- XOR-PUF cross-coupled cells ----
-set_property ALLOW_COMBINATORIAL_LOOPS true [get_nets -hierarchical *o1*]
-set_property ALLOW_COMBINATORIAL_LOOPS true [get_nets -hierarchical *o2*]
+# Every xor_puf_cell instance is a genuine combinational feedback loop
+# between its two LUT3s (o1 depends on o2 and vice versa) -- that
+# feedback IS the PUF. Both of the following are required or
+# bitstream generation will fail exactly like the previous build did:
 set_property DONT_TOUCH true [get_cells -hierarchical *u_gate1*]
 set_property DONT_TOUCH true [get_cells -hierarchical *u_gate2*]
-
-# Timing false paths
-set_false_path -through [get_nets -hierarchical *o1*]
-set_false_path -through [get_nets -hierarchical *o2*]
 
 # These wildcard patterns depend on the real synthesized hierarchy
 # names, which shift between Vivado versions and generate-block
@@ -46,12 +44,6 @@ set_false_path -through [get_nets -hierarchical *o2*]
 # The race inside each cell resolves in a few gate delays, entirely
 # asynchronous to sys_clk -- treat it as a false path rather than
 # trying to close timing across it.
-set_false_path -through [get_nets -hierarchical *u_cell*o1*]
-set_false_path -through [get_nets -hierarchical *u_cell*o2*]
-
-# Lock relative gate positions inside each paired SLICE for symmetry
-set_property BEL A6LUT [get_cells -hierarchical *u_gate1*]
-set_property BEL B6LUT [get_cells -hierarchical *u_gate2*]
 
 # ---- Placement symmetry (READ THIS BEFORE YOU TRUST YOUR RESULTS) ----
 # This PUF's entropy comes from the physical delay mismatch between
@@ -75,3 +67,5 @@ set_property BEL B6LUT [get_cells -hierarchical *u_gate2*]
 #      an uncontrolled placement is a plausible root cause if your
 #      Hamming distance numbers look suspiciously close to 0% or 100%
 #      instead of near 50%.
+
+set_property ALLOW_COMBINATORIAL_LOOPS true [get_nets -hierarchical -filter {NAME =~ "*u_pool/gen_cell*u_cell/o1" || NAME =~ "*u_pool/gen_cell*u_cell/o2"}]

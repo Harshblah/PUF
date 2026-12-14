@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """
-collect_crp.py – Collect multiple PUF challenge-response pair (CRP) runs
-                 from the Basys3 board and save them directly to Outputs/
+collect_crp.py – Collect all 1,048,576 PUF challenge-response pairs (CRPs)
+                 from the Basys3 board in a single sweep and save them
+                 to OUTPUT_DIR/crp_all.csv
 
 Usage:
-    python collect_crp.py <PORT> [NUM_RUNS]
+    python collect_crp.py <PORT>
 
 Example:
-    python collect_crp.py COM3 50
+    python collect_crp.py COM3
 """
 
 import serial
@@ -24,7 +25,8 @@ TOTAL_BYTES      = TOTAL_CHALLENGES // 8     # 131,072 bytes
 HDR_TIMEOUT_S    = 300
 DATA_TIMEOUT_S   = 60
 
-OUTPUT_DIR       = r"C:\Users\DELL\Desktop\Project_ECE\RO_PUF\RO_puf\Outputs"
+OUTPUT_DIR       = " "   # <-- set this to the folder where crp_all.csv should be saved
+CSV_FILENAME     = "crp_all.csv"
 
 
 def find_header(ser: serial.Serial) -> bool:
@@ -90,8 +92,11 @@ def main() -> None:
         print(__doc__)
         sys.exit(1)
 
-    port     = sys.argv[1]
-    num_runs = int(sys.argv[2]) if len(sys.argv) > 2 else 50
+    port = sys.argv[1]
+
+    if not OUTPUT_DIR.strip():
+        print("ERROR: Set OUTPUT_DIR at the top of collect_crp.py before running.")
+        sys.exit(1)
 
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
@@ -102,39 +107,35 @@ def main() -> None:
         print(f"ERROR: {e}")
         sys.exit(1)
 
+    csv_path = os.path.join(OUTPUT_DIR, CSV_FILENAME)
+
     print("=" * 65)
-    print(f" Ready to collect {num_runs} CRP runs.")
-    print(" Save directory:", OUTPUT_DIR)
+    print(f" Ready to collect all {TOTAL_CHALLENGES:,} CRPs (one sweep).")
+    print(" Output file:", csv_path)
     print("=" * 65)
 
-    for run_idx in range(1, num_runs + 1):
-        csv_filename = f"crp_run_{run_idx}.csv"
-        csv_path = os.path.join(OUTPUT_DIR, csv_filename)
+    ser.reset_input_buffer()
+    print("\nPress BTNU on Basys3 to start the sweep...")
 
-        ser.reset_input_buffer()
-        print(f"\n[RUN {run_idx}/{num_runs}] Press BTNU on Basys3 to start sweep...")
+    if not find_header(ser):
+        print("ERROR: Sync header timed out. Exiting.")
+        ser.close()
+        sys.exit(1)
 
-        if not find_header(ser):
-            print(f"ERROR: Sync header timed out on run {run_idx}. Exiting.")
-            ser.close()
-            sys.exit(1)
-
-        t_start = time.time()
-        raw = receive_data(ser)
-
-        if len(raw) != TOTAL_BYTES:
-            print(f"ERROR: Incomplete data ({len(raw)} / {TOTAL_BYTES} bytes).")
-            ser.close()
-            sys.exit(1)
-
-        elapsed = time.time() - t_start
-        print(f"  Received in {elapsed:.2f}s. Decoding & saving to {csv_filename}...")
-        decode_and_save_csv(raw, csv_path)
-        print(f"  Saved → {csv_path}")
-
+    t_start = time.time()
+    raw = receive_data(ser)
     ser.close()
+
+    if len(raw) != TOTAL_BYTES:
+        print(f"ERROR: Incomplete data ({len(raw)} / {TOTAL_BYTES} bytes).")
+        sys.exit(1)
+
+    elapsed = time.time() - t_start
+    print(f"  Received in {elapsed:.2f}s. Decoding & saving to {CSV_FILENAME}...")
+    decode_and_save_csv(raw, csv_path)
+
     print("\n" + "=" * 65)
-    print(f" Successfully collected all {num_runs} runs in {OUTPUT_DIR}")
+    print(f" Successfully collected all {TOTAL_CHALLENGES:,} CRPs → {csv_path}")
     print("=" * 65)
 
 

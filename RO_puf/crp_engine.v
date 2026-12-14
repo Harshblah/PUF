@@ -9,7 +9,7 @@
 // ─────────────────────
 //   4 header bytes  : 0xAA 0x55 0xAA 0x55  (sync / framing)
 //   131,072 data bytes: 1,048,576 responses / 8 = 131,072 bytes
-//   Total: 131,076 bytes → ~1.54 s at 921600 baud
+//   Total: 131,076 bytes
 //
 // Bit packing inside each byte
 // ─────────────────────────────
